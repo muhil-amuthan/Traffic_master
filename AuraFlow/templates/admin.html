@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraFlow - Command Center</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(90deg, #e94560 0%, #0f3460 50%, #1a1a3e 100%);
+            padding: 12px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(233, 69, 96, 0.3);
+        }
+
+        .header h1 {
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-pulse {
+            animation: logoPulse 2s infinite;
+        }
+
+        @keyframes logoPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .status-badge {
+            background: #00ff88;
+            color: #000;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 12px;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+        }
+
+        .status-badge.running {
+            background: #e94560;
+            color: #fff;
+            animation: emergencyPulse 0.5s infinite;
+        }
+
+        .status-badge.arrived {
+            background: #3498db;
+            color: #fff;
+        }
+
+        @keyframes emergencyPulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(233, 69, 96, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(233, 69, 96, 1); }
+        }
+
+        .golden-hour {
+            background: linear-gradient(90deg, #ffd700, #ff8c00);
+            color: #000;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .golden-hour.critical {
+            background: linear-gradient(90deg, #ff0000, #ff4444);
+            color: #fff;
+            animation: criticalPulse 0.3s infinite;
+        }
+
+        @keyframes criticalPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 15px;
+            padding: 15px;
+            height: calc(100vh - 60px);
+        }
+
+        .map-container {
+            background: #0f3460;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            position: relative;
+            border: 2px solid #1a4a7a;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: rgba(10, 10, 26, 0.9);
+            padding: 10px 15px;
+            border-radius: 10px;
+            border: 1px solid #e94560;
+        }
+
+        .map-overlay h4 {
+            color: #e94560;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+
+        .speed-display {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .card {
+            background: linear-gradient(145deg, #1a1a3e, #0f1a2e);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+            border: 1px solid #2a2a5a;
+        }
+
+        .card h3 {
+            color: #e94560;
+            margin-bottom: 12px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .ambulance-status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .ambulance-icon-large {
+            font-size: 40px;
+            animation: ambulanceShake 0.5s infinite;
+        }
+
+        .ambulance-icon-large.stopped {
+            animation: none;
+        }
+
+        @keyframes ambulanceShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+
+        .ambulance-details h4 {
+            font-size: 16px;
+            color: #fff;
+        }
+
+        .ambulance-details p {
+            font-size: 11px;
+            color: #888;
+        }
+
+        .status-tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .status-tag.moving { background: #00ff88; color: #000; }
+        .status-tag.waiting { background: #ffa500; color: #000; }
+        .status-tag.arrived { background: #3498db; color: #fff; }
+        .status-tag.stopped { background: #e74c3c; color: #fff; }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .info-item {
+            background: #0a0a1a;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .info-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .info-label {
+            font-size: 9px;
+            color: #666;
+            margin-top: 3px;
+            text-transform: uppercase;
+        }
+
+        .junction-list {
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .junction-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            margin-bottom: 6px;
+            background: #0a0a1a;
+            border-radius: 8px;
+            border-left: 3px solid #333;
+        }
+
+        .junction-item.normal { border-left-color: #666; }
+        .junction-item.alerted { border-left-color: #e94560; background: rgba(233, 69, 96, 0.1); }
+        .junction-item.clearing { border-left-color: #ff8c00; background: rgba(255, 140, 0, 0.1); }
+        .junction-item.preparing { border-left-color: #ffd700; background: rgba(255, 215, 0, 0.1); }
+        .junction-item.green { border-left-color: #00ff88; background: rgba(0, 255, 136, 0.1); }
+
+        .signal-indicator {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+
+        .junction-info { flex: 1; }
+        .junction-name { font-size: 12px; font-weight: bold; color: #fff; }
+        .junction-meta { font-size: 10px; color: #888; margin-top: 2px; }
+        .junction-eta { font-size: 14px; font-weight: bold; color: #00ff88; }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            color: #000;
+            grid-column: span 2;
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+            color: #fff;
+            grid-column: span 2;
+            display: none;
+        }
+
+        .btn-reroute {
+            background: linear-gradient(135deg, #ff8c00, #ff6600);
+            color: #000;
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: #fff;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .alert-panel {
+            background: linear-gradient(135deg, #e94560, #c0392b);
+            border-radius: 10px;
+            padding: 12px;
+            display: none;
+        }
+
+        .alert-panel.active { display: block; }
+
+        .speed-control { margin-top: 10px; }
+
+        .speed-slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #0a0a1a;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #00ff88;
+            cursor: pointer;
+        }
+
+        .speed-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .sound-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+            background: #0a0a1a;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .toggle-switch {
+            width: 40px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active { background: #00ff88; }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #fff;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active::after { left: 22px; }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal-content {
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            color: #000;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            animation: modalPop 0.5s ease;
+        }
+
+        @keyframes modalPop {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-content h2 { font-size: 28px; margin-bottom: 10px; }
+        .modal-content p { font-size: 16px; margin-bottom: 20px; }
+
+        .modal-content button {
+            padding: 12px 30px;
+            background: #000;
+            color: #00ff88;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0a1a; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: #e94560; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>
+            <span class="logo-pulse">🚨</span>
+            AuraFlow Command Center
+        </h1>
+        <div class="header-right">
+            <div class="golden-hour" id="goldenHour">
+                ⏱️ Golden Hour: <span id="goldenTime">60:00</span>
+            </div>
+            <span class="status-badge" id="systemStatus">🟢 READY</span>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="map-container">
+            <div id="map"></div>
+            <div class="map-overlay">
+                <h4>CURRENT SPEED</h4>
+                <div class="speed-display"><span id="currentSpeed">0</span> km/h</div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <h3>🚑 Active Ambulance</h3>
+                <div class="ambulance-status">
+                    <span class="ambulance-icon-large stopped" id="ambulanceIcon">🚑</span>
+                    <div class="ambulance-details">
+                        <h4>AMB-001</h4>
+                        <p>Emergency Response Unit</p>
+                        <span class="status-tag waiting" id="statusTag">WAITING</span>
+                    </div>
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-value" id="distanceToHospital">--</div>
+                        <div class="info-label">Dist to Hospital</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value" id="etaHospital">--</div>
+                        <div class="info-label">ETA (min)</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value" id="junctionsCleared">0</div>
+                        <div class="info-label">Junctions Cleared</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value" id="alertsSent">0</div>
+                        <div class="info-label">Alerts Active</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🚦 Junction Status</h3>
+                <div class="junction-list" id="junctionList"></div>
+            </div>
+
+            <div class="card">
+                <h3>🎮 Simulation Controls</h3>
+                <div class="btn-group">
+                    <button class="btn btn-start" id="btnStart" onclick="startSimulation()">
+                        ▶️ Start Emergency
+                    </button>
+                    <button class="btn btn-stop" id="btnStop" onclick="stopSimulation()">
+                        ⏹️ Stop
+                    </button>
+                    <button class="btn btn-reroute" onclick="triggerReroute()">
+                        🚧 Roadblock
+                    </button>
+                    <button class="btn btn-reset" onclick="resetSimulation()">
+                        🔄 Reset
+                    </button>
+                </div>
+
+                <div class="speed-control">
+                    <input type="range" class="speed-slider" id="speedSlider" min="20" max="80" value="45" onchange="updateSpeed(this.value)">
+                    <div class="speed-label">
+                        <span>20 km/h</span>
+                        <span id="speedValue">45 km/h</span>
+                        <span>80 km/h</span>
+                    </div>
+                </div>
+
+                <div class="sound-toggle">
+                    <span style="font-size: 12px;">🔊 Alert Sounds</span>
+                    <div class="toggle-switch active" id="soundToggle" onclick="toggleSound()"></div>
+                </div>
+            </div>
+
+            <div class="alert-panel" id="alertPanel">
+                <h4>⚠️ ROUTE BLOCKED</h4>
+                <p id="alertMessage">A* algorithm calculating alternate route...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="arrivedModal">
+        <div class="modal-content">
+            <h2>✅ MISSION COMPLETE</h2>
+            <p>Ambulance arrived at City Hospital!</p>
+            <p id="timeSaved" style="font-size: 20px; font-weight: bold;">Patient delivered safely</p>
+            <button onclick="closeModal()">Close & Reset</button>
+        </div>
+    </div>
+
+    <audio id="alertSound" preload="auto">
+        <source src="https://www.soundjay.com/buttons/sounds/beep-07a.mp3" type="audio/mpeg">
+    </audio>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        const REFRESH_RATE = 600;
+        let soundEnabled = true;
+        let simulationInterval = null;
+        let moveInterval = null;
+        let previousAlertCount = 0;
+        let hasArrived = false;
+
+        // Initialize Map
+        const map = L.map('map').setView([13.0600, 80.2400], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        // Custom Icons
+        const ambulanceIcon = L.divIcon({
+            html: '<div style="font-size: 35px; filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.5));">🚑</div>',
+            iconSize: [35, 35],
+            className: 'ambulance-marker'
+        });
+
+        const hospitalIcon = L.divIcon({
+            html: '<div style="font-size: 30px;">🏥</div>',
+            iconSize: [30, 30]
+        });
+
+        // Markers
+        let ambulanceMarker = L.marker([13.0827, 80.2707], {icon: ambulanceIcon}).addTo(map);
+        let hospitalMarker = L.marker([13.0380, 80.2100], {icon: hospitalIcon}).addTo(map);
+        hospitalMarker.bindPopup('<b>🏥 City Hospital</b><br>Emergency Entrance');
+        
+        let routeLine = null;
+        let geofenceCircle = null;
+        let junctionMarkers = [];
+
+        // Sound functions
+        function playAlertSound() {
+            if (soundEnabled) {
+                const audio = document.getElementById('alertSound');
+                audio.currentTime = 0;
+                audio.play().catch(e => {});
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundToggle').classList.toggle('active', soundEnabled);
+        }
+
+        // Update UI
+        function updateUI(state) {
+            // Check if arrived
+            if (state.ambulance.status === 'arrived' && !hasArrived) {
+                hasArrived = true;
+                showArrivedModal();
+                stopAllIntervals();
+            }
+
+            // Update speed
+            document.getElementById('currentSpeed').textContent = state.ambulance.speed;
+            
+            // Update status tag
+            const statusTag = document.getElementById('statusTag');
+            statusTag.textContent = state.ambulance.status.toUpperCase();
+            statusTag.className = 'status-tag ' + state.ambulance.status;
+            
+            // Update ambulance icon
+            const ambIcon = document.getElementById('ambulanceIcon');
+            ambIcon.className = state.simulation_running ? 'ambulance-icon-large' : 'ambulance-icon-large stopped';
+            
+            // Update system status
+            const sysStatus = document.getElementById('systemStatus');
+            if (state.ambulance.status === 'arrived') {
+                sysStatus.textContent = '✅ ARRIVED';
+                sysStatus.className = 'status-badge arrived';
+            } else if (state.simulation_running) {
+                sysStatus.textContent = '🔴 EMERGENCY ACTIVE';
+                sysStatus.className = 'status-badge running';
+            } else {
+                sysStatus.textContent = '🟢 READY';
+                sysStatus.className = 'status-badge';
+            }
+            
+            // Update buttons
+            document.getElementById('btnStart').style.display = state.simulation_running ? 'none' : 'flex';
+            document.getElementById('btnStop').style.display = state.simulation_running ? 'flex' : 'none';
+            
+            // Update distance and ETA
+            document.getElementById('distanceToHospital').textContent = 
+                (state.distance_to_hospital || '--') + ' km';
+            document.getElementById('etaHospital').textContent = 
+                state.eta_hospital ? Math.round(state.eta_hospital) : '--';
+            
+            // Update Golden Hour
+            const mins = Math.floor(state.golden_hour_remaining);
+            const secs = Math.floor((state.golden_hour_remaining - mins) * 60);
+            document.getElementById('goldenTime').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+            
+            const goldenHour = document.getElementById('goldenHour');
+            goldenHour.classList.toggle('critical', state.golden_hour_remaining < 30);
+            
+            // Update ambulance marker
+            ambulanceMarker.setLatLng([state.ambulance.lat, state.ambulance.lng]);
+            
+            // Center map on ambulance if moving
+            if (state.simulation_running) {
+                map.panTo([state.ambulance.lat, state.ambulance.lng], {animate: true, duration: 0.3});
+            }
+            
+            // Update geofence
+            if (geofenceCircle) map.removeLayer(geofenceCircle);
+            geofenceCircle = L.circle([state.ambulance.lat, state.ambulance.lng], {
+                radius: state.geofence_radius * 1000,
+                color: '#e94560',
+                fillColor: '#e94560',
+                fillOpacity: 0.08,
+                weight: 2,
+                dashArray: '10, 10'
+            }).addTo(map);
+
+            // Update junctions
+            updateJunctions(state);
+            
+            // Play sound for new alerts
+            if (state.police_alerts.length > previousAlertCount) {
+                playAlertSound();
+            }
+            previousAlertCount = state.police_alerts.length;
+            
+            // Reroute panel
+            document.getElementById('alertPanel').classList.toggle('active', state.reroute_active);
+        }
+
+        function updateJunctions(state) {
+            const junctionList = document.getElementById('junctionList');
+            junctionList.innerHTML = '';
+            
+            junctionMarkers.forEach(m => map.removeLayer(m));
+            junctionMarkers = [];
+            
+            let clearedCount = 0;
+            let alertCount = 0;
+            
+            const signalEmojis = {
+                'green': '🟢',
+                'preparing': '🟡',
+                'clearing': '🟠',
+                'alerted': '🔴',
+                'normal': '⚪'
+            };
+
+            state.junctions.forEach(j => {
+                const markerIcon = L.divIcon({
+                    html: `<div style="font-size: 22px;">${signalEmojis[j.signal] || '🚦'}</div>`,
+                    iconSize: [22, 22]
+                });
+                
+                const jMarker = L.marker([j.lat, j.lng], {icon: markerIcon}).addTo(map);
+                jMarker.bindPopup(`<b>${j.name}</b><br>Distance: ${j.distance} km<br>ETA: ${j.eta} min`);
+                junctionMarkers.push(jMarker);
+
+                const item = document.createElement('div');
+                item.className = `junction-item ${j.signal}`;
+                item.innerHTML = `
+                    <div class="signal-indicator">${signalEmojis[j.signal]}</div>
+                    <div class="junction-info">
+                        <div class="junction-name">${j.name}</div>
+                        <div class="junction-meta">Traffic: ${j.traffic_density}% | ${j.distance} km</div>
+                    </div>
+                    <div class="junction-eta">${j.eta}<small>m</small></div>
+                `;
+                junctionList.appendChild(item);
+
+                if (j.signal === 'green') clearedCount++;
+                if (j.signal !== 'normal') alertCount++;
+            });
+
+            document.getElementById('junctionsCleared').textContent = clearedCount;
+            document.getElementById('alertsSent').textContent = alertCount;
+        }
+
+        // Draw route
+        async function drawRoute() {
+            try {
+                const response = await fetch('/api/route');
+                const route = await response.json();
+                
+                if (routeLine) map.removeLayer(routeLine);
+                
+                const points = route.map(p => [p.lat, p.lng]);
+                routeLine = L.polyline(points, {
+                    color: '#00ff88',
+                    weight: 5,
+                    opacity: 0.8,
+                    dashArray: '15, 10'
+                }).addTo(map);
+            } catch (error) {
+                console.error('Error drawing route:', error);
+            }
+        }
+
+        // Fetch state
+        async function fetchState() {
+            try {
+                const response = await fetch('/api/state');
+                const state = await response.json();
+                updateUI(state);
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Move ambulance
+        async function moveAmbulance() {
+            try {
+                const response = await fetch('/api/move_ambulance');
+                const data = await response.json();
+                
+                if (data.status === 'arrived') {
+                    stopAllIntervals();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Stop all intervals
+        function stopAllIntervals() {
+            if (moveInterval) {
+                clearInterval(moveInterval);
+                moveInterval = null;
+            }
+        }
+
+        // Start simulation
+        async function startSimulation() {
+            hasArrived = false;
+            try {
+                await fetch('/api/start');
+                await drawRoute();
+                
+                // Start movement loop
+                moveInterval = setInterval(moveAmbulance, 400);
+                
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Stop simulation
+        async function stopSimulation() {
+            stopAllIntervals();
+            try {
+                await fetch('/api/stop');
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Trigger reroute
+        async function triggerReroute() {
+            try {
+                playAlertSound();
+                const response = await fetch('/api/trigger_reroute');
+                const data = await response.json();
+                
+                if (routeLine) map.removeLayer(routeLine);
+                const points = data.new_route.map(p => [p.lat, p.lng]);
+                routeLine = L.polyline(points, {
+                    color: '#ff8c00',
+                    weight: 5,
+                    opacity: 0.9
+                }).addTo(map);
+                
+                document.getElementById('alertMessage').textContent = data.message;
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Reset simulation
+        async function resetSimulation() {
+            stopAllIntervals();
+            hasArrived = false;
+            
+            try {
+                await fetch('/api/reset');
+                
+                if (routeLine) map.removeLayer(routeLine);
+                if (geofenceCircle) map.removeLayer(geofenceCircle);
+                junctionMarkers.forEach(m => map.removeLayer(m));
+                junctionMarkers = [];
+                
+                ambulanceMarker.setLatLng([13.0827, 80.2707]);
+                map.setView([13.0600, 80.2400], 12);
+                
+                await fetchState();
+                await drawRoute();
+                closeModal();
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Speed control
+        async function updateSpeed(speed) {
+            document.getElementById('speedValue').textContent = speed + ' km/h';
+            try {
+                await fetch('/api/set_speed', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({speed: parseInt(speed)})
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Modal functions
+        function showArrivedModal() {
+            document.getElementById('arrivedModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('arrivedModal').classList.remove('active');
+            resetSimulation();
+        }
+
+        // Initialize
+        fetchState();
+        drawRoute();
+        setInterval(fetchState, REFRESH_RATE);
+    </script>
+</body>
+</html>

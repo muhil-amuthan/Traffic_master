@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraFlow - Ambulance Driver</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0a1628; color: #fff; min-height: 100vh; }
+        
+        .header {
+            background: linear-gradient(90deg, #e94560, #c0392b);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 { font-size: 18px; display: flex; align-items: center; gap: 10px; }
+        .amb-icon { font-size: 28px; animation: shake 0.3s infinite; }
+        .amb-icon.stopped { animation: none; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(2px); }
+        }
+        
+        .status-pill {
+            padding: 6px 15px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            background: #00ff88;
+            color: #000;
+        }
+        
+        .status-pill.emergency { background: #fff; animation: flash 0.5s infinite; }
+        .status-pill.arrived { background: #3498db; color: #fff; }
+        
+        @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        
+        #map { height: 50vh; }
+        
+        .info-panel { padding: 15px; background: linear-gradient(180deg, #0a1628, #1a2a4a); }
+        
+        .destination-card {
+            background: linear-gradient(135deg, #1e3a5f, #0a1628);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border: 2px solid #00ff88;
+            text-align: center;
+        }
+        
+        .destination-label { font-size: 12px; color: #888; text-transform: uppercase; }
+        .destination-name { font-size: 24px; color: #00ff88; margin: 8px 0; }
+        .eta-large { font-size: 48px; font-weight: bold; color: #fff; }
+        .eta-unit { font-size: 18px; color: #888; }
+        
+        .next-junction {
+            background: linear-gradient(135deg, #e94560, #c0392b);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        
+        .next-junction.green { background: linear-gradient(135deg, #00cc6a, #00995f); }
+        
+        .junction-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .junction-label { font-size: 11px; color: rgba(255,255,255,0.7); text-transform: uppercase; }
+        .signal-icon { font-size: 30px; }
+        .junction-name { font-size: 18px; font-weight: bold; }
+        
+        .junction-details {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .detail-item { text-align: center; }
+        .detail-value { font-size: 22px; font-weight: bold; }
+        .detail-label { font-size: 10px; color: rgba(255,255,255,0.6); }
+        
+        .reroute-alert {
+            background: linear-gradient(135deg, #ff8c00, #ff6600);
+            color: #000;
+            padding: 15px;
+            border-radius: 12px;
+            display: none;
+            margin-bottom: 15px;
+        }
+        
+        .reroute-alert.active { display: block; }
+        .reroute-alert h4 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 5px; }
+        
+        .arrived-banner {
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            color: #000;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+            margin-bottom: 15px;
+        }
+        
+        .arrived-banner.active { display: block; }
+        .arrived-banner h2 { font-size: 24px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1><span class="amb-icon stopped" id="ambIcon">🚑</span> AMB-001</h1>
+        <span class="status-pill" id="statusPill">STANDBY</span>
+    </header>
+    
+    <div id="map"></div>
+    
+    <div class="info-panel">
+        <div class="arrived-banner" id="arrivedBanner">
+            <h2>✅ ARRIVED</h2>
+            <p>Patient delivered to City Hospital</p>
+        </div>
+        
+        <div class="reroute-alert" id="rerouteAlert">
+            <h4>⚠️ ROUTE CHANGED</h4>
+            <p>Follow the new route shown on map</p>
+        </div>
+        
+        <div class="destination-card">
+            <div class="destination-label">Destination</div>
+            <div class="destination-name">🏥 City Hospital</div>
+            <div class="eta-large" id="etaValue">--</div>
+            <div class="eta-unit">minutes</div>
+        </div>
+        
+        <div class="next-junction" id="nextJunction">
+            <div class="junction-header">
+                <span class="junction-label">Next Junction</span>
+                <span class="signal-icon" id="signalIcon">🔴</span>
+            </div>
+            <div class="junction-name" id="junctionName">--</div>
+            <div class="junction-details">
+                <div class="detail-item">
+                    <div class="detail-value" id="junctionDist">--</div>
+                    <div class="detail-label">KM AWAY</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-value" id="junctionEta">--</div>
+                    <div class="detail-label">MIN ETA</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-value" id="junctionStatus">--</div>
+                    <div class="detail-label">STATUS</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const REFRESH_RATE = 600;
+        let previousRerouteState = false;
+        
+        const map = L.map('map').setView([13.0600, 80.2400], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        
+        const ambulanceIcon = L.divIcon({
+            html: '<div style="font-size: 35px;">🚑</div>',
+            iconSize: [35, 35]
+        });
+        
+        const hospitalIcon = L.divIcon({
+            html: '<div style="font-size: 28px;">🏥</div>',
+            iconSize: [28, 28]
+        });
+        
+        let ambulanceMarker = L.marker([13.0827, 80.2707], {icon: ambulanceIcon}).addTo(map);
+        L.marker([13.0380, 80.2100], {icon: hospitalIcon}).addTo(map);
+        let routeLine = null;
+        
+        async function drawRoute() {
+            const response = await fetch('/api/route');
+            const route = await response.json();
+            
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline(route.map(p => [p.lat, p.lng]), {
+                color: '#00ff88', weight: 6, opacity: 0.9
+            }).addTo(map);
+        }
+        
+        async function updateView() {
+            try {
+                const response = await fetch('/api/state');
+                const state = await response.json();
+                
+                ambulanceMarker.setLatLng([state.ambulance.lat, state.ambulance.lng]);
+                
+                if (state.simulation_running) {
+                    map.panTo([state.ambulance.lat, state.ambulance.lng], {animate: true, duration: 0.3});
+                }
+                
+                const statusPill = document.getElementById('statusPill');
+                const ambIcon = document.getElementById('ambIcon');
+                const arrivedBanner = document.getElementById('arrivedBanner');
+                
+                if (state.ambulance.status === 'arrived') {
+                    statusPill.textContent = 'ARRIVED';
+                    statusPill.className = 'status-pill arrived';
+                    ambIcon.className = 'amb-icon stopped';
+                    arrivedBanner.classList.add('active');
+                } else if (state.simulation_running) {
+                    statusPill.textContent = 'EMERGENCY';
+                    statusPill.className = 'status-pill emergency';
+                    ambIcon.className = 'amb-icon';
+                    arrivedBanner.classList.remove('active');
+                } else {
+                    statusPill.textContent = 'STANDBY';
+                    statusPill.className = 'status-pill';
+                    ambIcon.className = 'amb-icon stopped';
+                    arrivedBanner.classList.remove('active');
+                }
+                
+                document.getElementById('etaValue').textContent = 
+                    state.eta_hospital ? Math.round(state.eta_hospital) : '--';
+                
+                const activeJunctions = state.junctions.filter(j => j.signal !== 'normal');
+                const nearestJunction = activeJunctions.length > 0 
+                    ? activeJunctions.reduce((a, b) => a.distance < b.distance ? a : b)
+                    : state.junctions.reduce((a, b) => a.distance < b.distance ? a : b);
+                
+                document.getElementById('junctionName').textContent = nearestJunction.name;
+                document.getElementById('junctionDist').textContent = nearestJunction.distance;
+                document.getElementById('junctionEta').textContent = nearestJunction.eta;
+                
+                const signalEmojis = { green: '🟢', preparing: '🟡', clearing: '🟠', alerted: '🔴', normal: '⚪' };
+                const signalTexts = { green: 'CLEAR', preparing: 'PREPARING', clearing: 'CLEARING', alerted: 'ALERTED', normal: 'NORMAL' };
+                
+                document.getElementById('signalIcon').textContent = signalEmojis[nearestJunction.signal] || '🚦';
+                document.getElementById('junctionStatus').textContent = signalTexts[nearestJunction.signal] || '--';
+                
+                const junctionCard = document.getElementById('nextJunction');
+                junctionCard.classList.toggle('green', nearestJunction.signal === 'green');
+                
+                if (state.reroute_active && !previousRerouteState) {
+                    document.getElementById('rerouteAlert').classList.add('active');
+                    drawRoute();
+                } else if (!state.reroute_active) {
+                    document.getElementById('rerouteAlert').classList.remove('active');
+                }
+                previousRerouteState = state.reroute_active;
+                
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        drawRoute();
+        updateView();
+        setInterval(updateView, REFRESH_RATE);
+    </script>
+</body>
+</html>

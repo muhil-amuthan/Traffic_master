@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraFlow - Police Alert</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0a1628; color: #fff; min-height: 100vh; }
+        
+        .header {
+            background: linear-gradient(90deg, #1e3a5f, #0a1628);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .header h1 { font-size: 16px; }
+        .unit-badge { background: #3498db; padding: 5px 12px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        
+        .alert-indicator {
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        
+        .alert-indicator.active { background: #e94560; animation: flash 0.5s infinite; }
+        .alert-indicator.inactive { background: #2ecc71; }
+        
+        @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        
+        #map { height: 35vh; }
+        
+        .content { padding: 15px; }
+        
+        .section-title {
+            color: #3498db;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .alert-count { background: #e94560; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+        
+        .ambulance-tracker {
+            background: linear-gradient(145deg, #0a1628, #1e3a5f);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #3498db;
+        }
+        
+        .tracker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .tracker-title { font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+        .live-dot { width: 8px; height: 8px; background: #00ff88; border-radius: 50%; animation: blink 1s infinite; }
+        
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        
+        .tracker-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .tracker-item { background: #0a1628; padding: 10px; border-radius: 6px; }
+        .tracker-label { font-size: 10px; color: #666; text-transform: uppercase; }
+        .tracker-value { font-size: 16px; font-weight: bold; color: #fff; margin-top: 3px; }
+        
+        .no-alerts {
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(145deg, #1e3a5f, #0a1628);
+            border-radius: 12px;
+            border: 1px dashed #3498db;
+        }
+        
+        .no-alerts-icon { font-size: 50px; margin-bottom: 15px; }
+        .no-alerts h3 { color: #2ecc71; margin-bottom: 5px; }
+        .no-alerts p { color: #666; font-size: 12px; }
+        
+        .alert-card {
+            background: linear-gradient(145deg, #1e3a5f, #0a1628);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-left: 4px solid #e94560;
+        }
+        
+        .alert-card.critical { border-left-color: #ff0000; animation: pulse 1s infinite; }
+        .alert-card.high { border-left-color: #e94560; }
+        .alert-card.medium { border-left-color: #ffa500; }
+        
+        @keyframes pulse { 0%, 100% { box-shadow: 0 0 10px rgba(255, 0, 0, 0.3); } 50% { box-shadow: 0 0 20px rgba(255, 0, 0, 0.6); } }
+        
+        .alert-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .priority-badge { padding: 3px 10px; border-radius: 10px; font-size: 10px; font-weight: bold; }
+        .priority-badge.critical { background: #ff0000; color: #fff; }
+        .priority-badge.high { background: #e94560; color: #fff; }
+        .priority-badge.medium { background: #ffa500; color: #000; }
+        
+        .junction-name { font-size: 18px; margin-bottom: 12px; }
+        
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+        .stat-box { background: #0a1628; padding: 12px; border-radius: 8px; text-align: center; }
+        .stat-value { font-size: 22px; font-weight: bold; color: #00ff88; }
+        .stat-label { font-size: 9px; color: #666; text-transform: uppercase; margin-top: 3px; }
+        
+        .action-bar {
+            background: #ffa500;
+            color: #000;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .action-bar.critical { background: #ff0000; color: #fff; }
+        
+        .timestamp { font-size: 10px; color: #666; margin-top: 8px; text-align: right; }
+        
+        .sound-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #1e3a5f;
+            padding: 12px;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        
+        .sound-btn.muted { opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>👮 Police Traffic Control</h1>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="unit-badge">UNIT-07</span>
+            <span class="alert-indicator inactive" id="alertIndicator">NO ALERTS</span>
+        </div>
+    </header>
+    
+    <div id="map"></div>
+    
+    <div class="content">
+        <div class="ambulance-tracker">
+            <div class="tracker-header">
+                <span class="tracker-title">🚑 AMB-001 <span class="live-dot"></span></span>
+                <span style="font-size: 11px; color: #00ff88;">TRACKING</span>
+            </div>
+            <div class="tracker-info">
+                <div class="tracker-item">
+                    <div class="tracker-label">Speed</div>
+                    <div class="tracker-value"><span id="ambSpeed">--</span> km/h</div>
+                </div>
+                <div class="tracker-item">
+                    <div class="tracker-label">To Hospital</div>
+                    <div class="tracker-value"><span id="ambDistance">--</span> km</div>
+                </div>
+                <div class="tracker-item">
+                    <div class="tracker-label">Status</div>
+                    <div class="tracker-value" id="ambStatus">--</div>
+                </div>
+                <div class="tracker-item">
+                    <div class="tracker-label">ETA</div>
+                    <div class="tracker-value"><span id="ambEta">--</span> min</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section-title">
+            🚨 Active Alerts <span class="alert-count" id="alertCount">0</span>
+        </div>
+        
+        <div id="alertsList">
+            <div class="no-alerts">
+                <div class="no-alerts-icon">✅</div>
+                <h3>All Clear</h3>
+                <p>No emergency vehicles approaching</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="sound-btn" id="soundBtn" onclick="toggleSound()">🔊</div>
+    
+    <audio id="alertSound" preload="auto">
+        <source src="https://www.soundjay.com/buttons/sounds/beep-07a.mp3" type="audio/mpeg">
+    </audio>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const REFRESH_RATE = 600;
+        let soundEnabled = true;
+        let previousAlertCount = 0;
+        
+        const map = L.map('map').setView([13.0600, 80.2400], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        
+        let ambulanceMarker = null;
+        let geofenceCircle = null;
+        let junctionMarkers = [];
+        
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundBtn').classList.toggle('muted', !soundEnabled);
+        }
+        
+        function playSound() {
+            if (soundEnabled) {
+                const audio = document.getElementById('alertSound');
+                audio.currentTime = 0;
+                audio.play().catch(e => {});
+            }
+        }
+        
+        async function updateAlerts() {
+            try {
+                const response = await fetch('/api/state');
+                const state = await response.json();
+                
+                // Update map
+                if (ambulanceMarker) map.removeLayer(ambulanceMarker);
+                ambulanceMarker = L.marker([state.ambulance.lat, state.ambulance.lng], {
+                    icon: L.divIcon({ html: '<div style="font-size: 32px;">🚑</div>', iconSize: [32, 32] })
+                }).addTo(map);
+                
+                if (geofenceCircle) map.removeLayer(geofenceCircle);
+                geofenceCircle = L.circle([state.ambulance.lat, state.ambulance.lng], {
+                    radius: state.geofence_radius * 1000,
+                    color: '#e94560',
+                    fillOpacity: 0.1,
+                    weight: 2,
+                    dashArray: '10, 5'
+                }).addTo(map);
+                
+                junctionMarkers.forEach(m => map.removeLayer(m));
+                junctionMarkers = [];
+                
+                const signalEmojis = { green: '🟢', preparing: '🟡', clearing: '🟠', alerted: '🔴', normal: '⚪' };
+                
+                state.junctions.forEach(j => {
+                    const marker = L.marker([j.lat, j.lng], {
+                        icon: L.divIcon({ html: `<div style="font-size: 20px;">${signalEmojis[j.signal]}</div>`, iconSize: [20, 20] })
+                    }).addTo(map);
+                    junctionMarkers.push(marker);
+                });
+                
+                // Update tracker
+                document.getElementById('ambSpeed').textContent = state.ambulance.speed;
+                document.getElementById('ambDistance').textContent = state.distance_to_hospital || '--';
+                document.getElementById('ambStatus').textContent = state.ambulance.status.toUpperCase();
+                document.getElementById('ambEta').textContent = state.eta_hospital ? Math.round(state.eta_hospital) : '--';
+                
+                // Update alert indicator
+                const indicator = document.getElementById('alertIndicator');
+                if (state.police_alerts.length > 0) {
+                    indicator.className = 'alert-indicator active';
+                    indicator.textContent = `${state.police_alerts.length} ALERT${state.police_alerts.length > 1 ? 'S' : ''}`;
+                } else {
+                    indicator.className = 'alert-indicator inactive';
+                    indicator.textContent = 'NO ALERTS';
+                }
+                
+                document.getElementById('alertCount').textContent = state.police_alerts.length;
+                
+                // Play sound for new alerts
+                if (state.police_alerts.length > previousAlertCount) {
+                    playSound();
+                }
+                previousAlertCount = state.police_alerts.length;
+                
+                // Build alerts list
+                const alertsList = document.getElementById('alertsList');
+                
+                if (state.police_alerts.length === 0) {
+                    alertsList.innerHTML = `
+                        <div class="no-alerts">
+                            <div class="no-alerts-icon">✅</div>
+                            <h3>All Clear</h3>
+                            <p>No emergency vehicles approaching</p>
+                        </div>
+                    `;
+                } else {
+                    alertsList.innerHTML = state.police_alerts.map(alert => `
+                        <div class="alert-card ${alert.priority.toLowerCase()}">
+                            <div class="alert-header">
+                                <span>🚨 Emergency Approaching</span>
+                                <span class="priority-badge ${alert.priority.toLowerCase()}">${alert.priority}</span>
+                            </div>
+                            <div class="junction-name">📍 ${alert.junction_name}</div>
+                            <div class="stats-row">
+                                <div class="stat-box">
+                                    <div class="stat-value">${alert.distance}</div>
+                                    <div class="stat-label">KM Away</div>
+                                </div>
+                                <div class="stat-box">
+                                    <div class="stat-value">${alert.eta}</div>
+                                    <div class="stat-label">Min ETA</div>
+                                </div>
+                                <div class="stat-box">
+                                    <div class="stat-value">${alert.traffic_density}%</div>
+                                    <div class="stat-label">Traffic</div>
+                                </div>
+                            </div>
+                            <div class="action-bar ${alert.priority === 'CRITICAL' ? 'critical' : ''}">
+                                ⚠️ ${alert.action}
+                            </div>
+                            <div class="timestamp">Updated: ${alert.timestamp}</div>
+                        </div>
+                    `).join('');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        updateAlerts();
+        setInterval(updateAlerts, REFRESH_RATE);
+    </script>
+</body>
+</html>
