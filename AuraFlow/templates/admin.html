@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AuraFlow - Command Center</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    
     <style>
         * {
             margin: 0;
@@ -550,7 +549,7 @@
 
     <div class="modal-overlay" id="arrivedModal">
         <div class="modal-content">
-            <h2>✅ MISSION COMPLETE</h2>
+            <h2>✅ MISSION COMPLETE SUCCESFULLY</h2>
             <p>Ambulance arrived at City Hospital!</p>
             <p id="timeSaved" style="font-size: 20px; font-weight: bold;">Patient delivered safely</p>
             <button onclick="closeModal()">Close & Reset</button>
@@ -744,7 +743,6 @@
             document.getElementById('alertsSent').textContent = alertCount;
         }
 
-        // Draw route
         async function drawRoute() {
             try {
                 const response = await fetch('/api/route');
