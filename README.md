@@ -1,5 +1,14 @@
 # 🚑 Smart Ambulance Routing Simulation
 
+> **In one minute:** A Flask-based smart-ambulance traffic simulation with live dashboards, geofenced signal-priority states, route progress and simulated roadblock rerouting.
+>
+> **Who this is for:** Developers exploring smart-city simulations, geospatial calculations and multi-dashboard web applications.
+>
+> **Quick start:** Install the Python requirements, run `python app.py`, then open the admin, ambulance or police route.
+>
+> **Explore:** Start with the features and workflow below, then follow the setup instructions before running the project.
+
+
 A real-time simulation system that models an ambulance navigating city traffic using **geofenced signal preemption**, **automatic rerouting around roadblocks**, and **live police/dispatch alerts** — built to demonstrate how smart-city IoT could shrink emergency response times.
 
 Three synced dashboards (Admin, Ambulance, Police) all read from a single simulation engine, so every actor sees the same live state.
