@@ -6,6 +6,12 @@
 - **Source Code:** [GitHub Repository](https://github.com/muhil-amuthan/Traffic_master)
 - **Portfolio:** [Muhil Amuthan Portfolio](https://muhil-dev.vercel.app)
 
+## 🔗 Project Links
+
+- **Live Demo:** Not publicly deployed yet. Use the local setup instructions in this README.
+- **Source Code:** [GitHub Repository](https://github.com/muhil-amuthan/Traffic_master)
+- **Portfolio:** [Muhil Amuthan Portfolio](https://muhil-dev.vercel.app)
+
 > **In one minute:** A Flask-based smart-ambulance traffic simulation with live dashboards, geofenced signal-priority states, route progress and simulated roadblock rerouting.
 >
 > **Who this is for:** Developers exploring smart-city simulations, geospatial calculations and multi-dashboard web applications.
