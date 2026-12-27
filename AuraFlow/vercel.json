@@ -1,0 +1,11 @@
+{
+  "buildCommand": "mkdir -p dist && cp templates/admin.html dist/index.html && cp templates/admin.html dist/admin.html && cp templates/ambulance.html templates/police.html dist/ && cp -R static dist/static",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://auraflow-muhil-api.onrender.com/api/:path*"
+    }
+  ]
+}
